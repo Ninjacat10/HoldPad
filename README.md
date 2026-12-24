@@ -1,0 +1,70 @@
+# HoldPad
+
+Hold a key and your Mac's trackpad becomes a control pad. Let go and it is a trackpad again.
+
+![The pad, with a volume slider in use](docs/indicator-pad.png)
+
+While you hold the key (right ⌘ unless you change it):
+
+- **Edges are sliders.** Volume, brightness, keyboard brightness, scroll, zoom, apps, tabs, desktops, undo/redo, arrow-key seeking, or two actions of your own. Left, right and bottom.
+- **The top is a row of buttons.** Up to eight. Rows of three or fewer can have different widths.
+- **The middle is for drawing.** Teach it a one-stroke shape by drawing it three times, then draw it to run an action. If a drawing is not a clear match, nothing happens.
+- **Two or more fingers stay with macOS**, and so does an ordinary click in the middle.
+
+Each app can have its own layout. Layouts can be exported and imported, and there are eleven templates to start from. Any part you switch off goes back to being plain trackpad.
+
+![Layout settings](docs/settings-layouts.png)
+
+## Build
+
+You need macOS 14 or later and Apple's Command Line Tools (`xcode-select --install`). Xcode is not required.
+
+```bash
+./scripts/build-app.sh
+```
+
+Move `dist/HoldPad.app` to Applications and open it. HoldPad lives in the menu bar.
+
+### Permission
+
+HoldPad needs macOS's Accessibility permission to hold the pointer still during a touch and to press keys. Settings has a button that asks for it. The name and place of this permission differ between macOS versions, so follow what macOS shows.
+
+The build script signs the app ad hoc, so macOS treats every rebuild as a new app: remove the old entry and allow it again. To avoid that, sign with a certificate of your own:
+
+```bash
+SIGN_IDENTITY="Apple Development: …" ./scripts/build-app.sh
+```
+
+## Privacy
+
+HoldPad has no network code. Touches are used as they arrive and are never stored; taught shapes are saved as outlines. It watches modifier keys and the mouse, not what you type. Settings are in `~/Library/Application Support/HoldPad/settings.json`.
+
+## Good to know
+
+- macOS has no public API for touches outside an app's own window. HoldPad reads them through the private `MultitouchSupport` framework, and sets brightness through `DisplayServices`. A macOS update could break either, and the App Store does not allow them.
+- Many actions press the standard keyboard shortcut, so they do nothing if you have changed or turned off that shortcut.
+- "Seek" presses the left and right arrow keys, which works in most video players but not in every app.
+
+## Development
+
+| | |
+|---|---|
+| `Sources/HoldPadCore` | Touch tracking, zones, shape matching, settings. No system calls. |
+| `Sources/HoldPad` | The app: trackpad reader, event tap, actions, indicator, settings window. |
+| `Sources/HoldPadChecks` | Checks for the core. |
+
+```bash
+swift run HoldPadChecks
+```
+
+```bash
+swift run HoldPad --diagnose      # what the app can see on this Mac, and live touches
+```
+
+```bash
+swift run HoldPad --render docs   # redraw the pictures in this file
+```
+
+## License
+
+[MIT](LICENSE). HoldPad is an independent project, inspired by ZincWolf Trackpad and not affiliated with it. It contains none of its code or artwork.
