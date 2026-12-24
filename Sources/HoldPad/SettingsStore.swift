@@ -11,7 +11,7 @@ final class SettingsStore: ObservableObject {
 
     init(folder: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("HoldPad")) {
         file = folder.appendingPathComponent("settings.json")
-        var loaded = PadSettings()
+        var loaded = PadSettings.firstRun
         if let data = try? Data(contentsOf: file) {
             do {
                 loaded = try JSONDecoder().decode(PadSettings.self, from: data)

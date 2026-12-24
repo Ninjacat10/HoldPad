@@ -96,7 +96,7 @@ public enum ActionKind: String, Codable, CaseIterable {
         case .brightnessDown: return "Brightness Down"
         case .sleepDisplay: return "Sleep Display"
         case .lockScreen: return "Lock Screen"
-        case .screenshotScreen: return "Screenshot Screen"
+        case .screenshotScreen: return "Screenshot"
         case .screenshotArea: return "Screenshot Area"
         case .screenshotTools: return "Screenshot Tools"
         case .missionControl: return "Mission Control"
@@ -178,7 +178,7 @@ public enum ActionKind: String, Codable, CaseIterable {
     public var needsPermission: Bool {
         switch self {
         case .none, .playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute, .brightnessUp, .brightnessDown,
-             .sleepDisplay, .missionControl, .appWindows, .showDesktop, .lastApp, .openItem, .openLink, .runShortcut: return false
+             .sleepDisplay, .screenshotScreen, .screenshotArea, .screenshotTools, .missionControl, .appWindows, .showDesktop, .lastApp, .openItem, .openLink, .runShortcut: return false
         default: return true
         }
     }
@@ -248,7 +248,7 @@ public enum SliderKind: String, Codable, CaseIterable {
         case .tabs: return "Switch Tabs"
         case .desktops: return "Switch Desktops"
         case .undoRedo: return "Undo / Redo"
-        case .seek: return "Seek (arrow keys)"
+        case .seek: return "Move Through Video"
         case .custom: return "Two Custom Actions"
         }
     }
@@ -265,7 +265,7 @@ public enum SliderKind: String, Codable, CaseIterable {
         case .tabs: return "rectangle.stack"
         case .desktops: return "rectangle.split.3x1"
         case .undoRedo: return "arrow.uturn.backward"
-        case .seek: return "timer"
+        case .seek: return "arrow.left.and.right"
         case .custom: return "slider.vertical.3"
         }
     }
@@ -273,7 +273,7 @@ public enum SliderKind: String, Codable, CaseIterable {
     /// Whether macOS must allow HoldPad to press keys for this to work.
     public var needsPermission: Bool {
         switch self {
-        case .off, .volume, .brightness, .apps, .custom: return false
+        case .off, .volume, .brightness, .apps, .seek, .custom: return false
         default: return true
         }
     }
@@ -283,6 +283,7 @@ public enum SliderKind: String, Codable, CaseIterable {
         switch self {
         case .scroll: return 0.012
         case .volume, .brightness, .keyboardBrightness: return 0.04
+        case .seek: return 0.05
         case .apps, .tabs, .desktops: return 0.14
         default: return 0.08
         }
@@ -371,6 +372,21 @@ public struct PadSettings: Codable, Equatable {
     public var layouts: [PadLayout] = [PadLayout(name: "Default")]
 
     public init() {}
+
+    /// What a new user starts with.
+    public static var firstRun: PadSettings {
+        var settings = PadSettings()
+        let notes = Action(.openItem, value: "/System/Applications/Notes.app")
+        settings.shapes = PadShape.starters
+        settings.layouts = [PadLayout(name: "Default", bottom: .init(.seek), buttons: [
+            notes, .init(.screenshotScreen), .init(.showDesktop),
+            .init(.previousTrack), .init(.playPause), .init(.nextTrack), .init(.mute),
+        ])]
+        for (shape, action) in zip(settings.shapes, [Action(.missionControl), Action(.screenshotArea), notes]) {
+            settings.layouts[0].shapeActions[shape.id.uuidString] = action
+        }
+        return settings
+    }
 
     public func layout(for bundleID: String?) -> PadLayout {
         if let bundleID, let match = layouts.dropFirst().first(where: { $0.bundleIDs.contains(bundleID) }) {

@@ -19,6 +19,29 @@ public struct PadShape: Codable, Equatable, Identifiable {
     public init(name: String, samples: [[PadPoint]]) {
         id = UUID(); self.name = name; self.samples = samples
     }
+
+    /// Circle, Check and Z, ready to use. The circle works in both directions, from near the top.
+    public static let starters: [PadShape] = {
+        func shape(_ n: Int, _ name: String, _ drawings: [[PadPoint]]) -> PadShape {
+            var shape = PadShape(name: name, samples: drawings.compactMap(ShapeMatcher.normalize))
+            // Fixed ids, so shared layouts find these shapes on every Mac.
+            shape.id = UUID(uuidString: "401D0AD0-0000-4000-8000-00000000000\(n)")!
+            return shape
+        }
+        let circles = [1.0, -1.0].flatMap { direction in
+            [0.0, -30, 30].map { start in
+                (0...60).map { i -> PadPoint in
+                    let a = (start + direction * Double(i) * 6) * .pi / 180
+                    return PadPoint(sin(a), cos(a))
+                }
+            }
+        }
+        let checks = [(0.35, 0.4, 0.95), (0.3, 0.3, 0.8), (0.4, 0.5, 0.8)].map { x, drop, rise in
+            [PadPoint(0, drop), PadPoint(x, 0), PadPoint(1, rise)]
+        }
+        let zeds = [1.0, 0.75, 1.3].map { h in [PadPoint(0, h), PadPoint(1, h), PadPoint(0, 0), PadPoint(1, 0)] }
+        return [shape(1, "Circle", circles), shape(2, "Check", checks), shape(3, "Z", zeds)]
+    }()
 }
 
 /// Template matcher in the spirit of the "$1" recognizer, except that size is scaled evenly (so

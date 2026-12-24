@@ -12,11 +12,6 @@ enum Renderer {
             let a = Double(i) / 60 * 2 * .pi
             return PadPoint(0.8 + 0.3 * sin(a), 0.42 + 0.3 * cos(a))
         }
-        let check = [PadPoint(0, 0.4), PadPoint(0.3, 0), PadPoint(1, 0.9)]
-        store.settings.shapes = [("Circle", circle), ("Check", check)].map { name, points in
-            PadShape(name: name, samples: Array(repeating: ShapeMatcher.normalize(points)!, count: 3))
-        }
-        store.settings.layouts[0].shapeActions[store.settings.shapes[0].id.uuidString] = Action(.missionControl)
         for template in Templates.all.prefix(3) { LayoutFile(layout: template, allShapes: []).merge(into: &store.settings) }
         let layout = store.settings.layouts[0]
         let controller = PadController(store: store)
@@ -32,7 +27,10 @@ enum Renderer {
         save(LayoutsTab(store: store).padding().background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 780, height: 980), "settings-layouts", folder)
         save(ShapesTab(store: store, controller: controller), page, "settings-shapes", folder)
         save(TeachSheet(store: store, controller: controller), nil, "settings-teach", folder)
-        save(indicator(.slider(.volume, 0.6)), nil, "indicator-slider", folder)
+        save(TrySheet(store: store, controller: controller), nil, "settings-try", folder)
+        save(indicator(.slider(.seek, nil, travel: 3)), nil, "indicator-seek", folder)
+        save(indicator(.result(Action(.missionControl), store.settings.shapes[0])), nil, "indicator-result", folder)
+        save(indicator(.slider(.volume, 0.6, travel: 0)), nil, "indicator-slider", folder)
         save(indicator(.buttons(layout, 1)), nil, "indicator-buttons", folder)
         save(indicator(.stroke(circle)), nil, "indicator-stroke", folder)
         save(indicator(.pad(layout, .slider(.right, 0.6))), nil, "indicator-pad", folder)

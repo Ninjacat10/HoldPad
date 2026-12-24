@@ -31,7 +31,7 @@ struct GeneralTab: View {
         Form {
             if !controller.hasPermission {
                 Section {
-                    Text("**Works now:** volume, brightness, playback, switching apps, Mission Control, and opening apps, links and Shortcuts.")
+                    Text("**Works now:** volume, brightness, playback, moving through videos, the screenshot toolbar, switching apps, Mission Control, and opening apps, links and Shortcuts.")
                     Text("**Needs permission:** anything that presses keys, such as copy, tabs, scrolling and zoom. Without it, a tap or click on the pad can also click what is under the pointer.")
                     Text("In macOS 27.3 and later this permission may be called System & App Protection Override. It gives an app access to all your data, so only allow it if you want these extras.")
                         .foregroundStyle(.secondary)
@@ -378,6 +378,7 @@ struct ShapesTab: View {
     @ObservedObject var store: SettingsStore
     let controller: PadController
     @LocalState private var teaching = false
+    @LocalState private var trying = false
 
     var body: some View {
         Form {
@@ -390,24 +391,88 @@ struct ShapesTab: View {
                         StrokeShape(points: shape.samples.first ?? [], fit: true)
                             .stroke(Color.accentColor, style: .init(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                             .frame(width: 36, height: 30)
-                        TextField("Name", text: $shape.name).labelsHidden()
+                        TextField("Name", text: $shape.name).labelsHidden().frame(width: 110)
+                        ActionPicker(title: "Action", action: action(for: shape.id))
+                            .labelsHidden()
+                        Spacer()
                         Button { delete(shape.id) } label: { Image(systemName: "trash") }
                             .buttonStyle(.borderless).accessibilityLabel("Delete shape")
                     }
                 }
-                Button("Teach a Shape…") { teaching = true }
+                HStack {
+                    Button("Teach a Shape…") { teaching = true }
+                    Button("Try Them…") { trying = true }.disabled(store.settings.shapes.isEmpty)
+                }
             } footer: {
-                Text("Direction counts: a circle drawn clockwise is a different shape from one drawn the other way. Choose what each shape does in Layouts.")
+                Text("Direction counts when you teach a shape. The actions here are for the default layout; other layouts have their own, in Layouts.")
                     .frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
             }
         }
         .formStyle(.grouped)
         .sheet(isPresented: $teaching) { TeachSheet(store: store, controller: controller) }
+        .sheet(isPresented: $trying) { TrySheet(store: store, controller: controller) }
+    }
+
+    private func action(for id: UUID) -> Binding<Action> {
+        Binding {
+            store.settings.layouts[0].shapeActions[id.uuidString] ?? Action(.none)
+        } set: {
+            store.settings.layouts[0].shapeActions[id.uuidString] = $0.kind == .none ? nil : $0
+        }
     }
 
     private func delete(_ id: UUID) {
         store.settings.shapes.removeAll { $0.id == id }
         for i in store.settings.layouts.indices { store.settings.layouts[i].shapeActions[id.uuidString] = nil }
+    }
+}
+
+/// Says which shape HoldPad sees, without running anything.
+struct TrySheet: View {
+    @ObservedObject var store: SettingsStore
+    let controller: PadController
+    @Environment(\.dismiss) private var dismiss
+    @LocalState private var answer: String?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Try your shapes").font(.title2.bold())
+            Text("Hold \(store.settings.holdKeys.map(\.title).joined(separator: " + ")) and draw on the trackpad, or click and drag in the box. Nothing runs while this is open.")
+                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+            DrawingBox(onStroke: test)
+            Text(answer ?? "Draw something").font(.title3)
+            Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+        }
+        .padding(20)
+        .frame(width: 460)
+        .onAppear { controller.captureStroke = test }
+        .onDisappear { controller.captureStroke = nil }
+    }
+
+    private func test(_ points: [PadPoint]) {
+        answer = ShapeMatcher.match(points, in: store.settings.shapes).map { "That is \($0.name)" } ?? "No clear match"
+    }
+}
+
+/// A box to draw in with the pointer.
+private struct DrawingBox: View {
+    let onStroke: ([PadPoint]) -> Void
+    @LocalState private var drawing: [PadPoint] = []
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 14).fill(.primary.opacity(0.06))
+            .overlay(StrokeShape(points: drawing, fit: false)
+                .stroke(Color.accentColor, style: .init(lineWidth: 4, lineCap: .round, lineJoin: .round)))
+            .frame(width: 320, height: 200)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                // Same units as the pad: the height is 1 and up is positive.
+                drawing.append(PadPoint(value.location.x / 200, 1 - value.location.y / 200))
+            }.onEnded { _ in
+                if ShapeMatcher.pathLength(drawing) >= 0.25 { onStroke(drawing) }
+                drawing = []
+            })
+            .accessibilityLabel("Drawing area")
     }
 }
 
@@ -417,7 +482,6 @@ struct TeachSheet: View {
     @Environment(\.dismiss) private var dismiss
     @LocalState private var name = ""
     @LocalState private var samples: [[PadPoint]] = []
-    @LocalState private var drawing: [PadPoint] = []
     @LocalState private var note: String?
 
     private var done: Bool { samples.count >= PadShape.samplesNeeded }
@@ -428,7 +492,7 @@ struct TeachSheet: View {
             Text("Draw it \(PadShape.samplesNeeded) times").font(.title2.bold())
             Text("Hold \(store.settings.holdKeys.map(\.title).joined(separator: " + ")) and draw on the trackpad, or click and drag in the box.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
-            canvas
+            DrawingBox(onStroke: add)
             HStack(spacing: 14) {
                 ForEach(0..<PadShape.samplesNeeded, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 8).fill(.primary.opacity(0.07)).frame(width: 60, height: 46)
@@ -463,22 +527,6 @@ struct TeachSheet: View {
         .frame(width: 460)
         .onAppear { controller.captureStroke = add }
         .onDisappear { controller.captureStroke = nil }
-    }
-
-    private var canvas: some View {
-        RoundedRectangle(cornerRadius: 14).fill(.primary.opacity(0.06))
-            .overlay(StrokeShape(points: drawing, fit: false)
-                .stroke(Color.accentColor, style: .init(lineWidth: 4, lineCap: .round, lineJoin: .round)))
-            .frame(width: 320, height: 200)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                // Same units as the pad: the height is 1 and up is positive.
-                drawing.append(PadPoint(value.location.x / 200, 1 - value.location.y / 200))
-            }.onEnded { _ in
-                if ShapeMatcher.pathLength(drawing) >= 0.25 { add(drawing) }
-                drawing = []
-            })
-            .accessibilityLabel("Drawing area")
     }
 
     private func add(_ raw: [PadPoint]) {

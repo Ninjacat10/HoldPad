@@ -21,7 +21,7 @@ enum Templates {
                left: .init(.tabs), right: .init(.scroll),
                buttons: [.init(.back), .init(.forward), key(45, command | shift, "⇧⌘N"), .init(.newTab)]),
         PadLayout(name: "Music", bundleIDs: ["com.apple.Music", "com.spotify.client"],
-               left: .init(.seek), right: .init(.volume)),
+               left: .init(.brightness), right: .init(.volume), bottom: .init(.seek)),
         PadLayout(name: "Writing", bundleIDs: ["com.apple.Notes", "com.apple.iWork.Pages", "com.microsoft.Word"],
                left: .init(.undoRedo), right: .init(.scroll),
                buttons: [key(11, command, "⌘B"), key(34, command, "⌘I"), key(32, command, "⌘U"), .init(.copy), .init(.paste)]),

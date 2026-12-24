@@ -36,6 +36,15 @@ public struct PadGeometry {
         }
     }
 
+    /// The button for a finger already on the row. Straying a little below the row is forgiven;
+    /// further down is nil, which is how to change your mind.
+    func button(x: Double, y: Double, wasOn: Bool) -> Int? {
+        let ranges = buttonRanges
+        guard let first = ranges.first, let last = ranges.last, y > 1 - Self.rowHeight - (wasOn ? 0.06 : 0) else { return nil }
+        let inside = min(max(x, first.lowerBound), last.upperBound)
+        return ranges.firstIndex { $0.contains(inside) }
+    }
+
     /// nil means this spot is switched off and stays with macOS.
     public func zone(x: Double, y: Double) -> Zone? {
         if layout.left.kind != .off, x < Self.edgeWidth { return .edge(.left) }
@@ -51,6 +60,8 @@ public enum PadEvent: Equatable {
     /// Positive is up or right.
     case sliderStep(PadEdge, Int)
     case buttonTouched(Int)
+    /// The finger slid off the row, so lifting it runs nothing.
+    case buttonLeft
     case buttonPressed(Int)
     case strokeChanged([PadPoint])
     case strokeEnded([PadPoint])
@@ -65,13 +76,11 @@ public struct TouchTracker {
         /// macOS owns everything until all fingers are lifted.
         case system
         case slider(PadEdge, last: Double)
-        /// `spent` means lifting will not press it: it was clicked already, or the finger wandered.
-        case button(Int, start: PadPoint, began: Double, spent: Bool)
+        /// `spent` means lifting will not press anything, because a click already did.
+        case button(Int?, spent: Bool)
         case middle([PadPoint], drawing: Bool)
     }
 
-    static let tapTime = 0.6
-    static let tapTravel = 0.06
     static let drawTravel = 0.04
     static let minimumStroke = 0.25
 
@@ -117,7 +126,7 @@ public struct TouchTracker {
                 state = .slider(edge, last: edge == .bottom ? touch.x : touch.y)
                 return [.sliderBegan(edge)]
             case .button(let i):
-                state = .button(i, start: point, began: time, spent: false)
+                state = .button(i, spent: false)
                 return [.buttonTouched(i)]
             case .middle:
                 state = .middle([point], drawing: false)
@@ -132,12 +141,11 @@ public struct TouchTracker {
             state = .slider(edge, last: last + Double(steps) * size)
             return [.sliderStep(edge, steps)]
 
-        case .button(let i, let start, let began, let spent):
-            var now = i
-            if case .button(let other)? = geometry.zone(x: touch.x, y: touch.y) { now = other }
-            let strayed = now != i || start.distance(to: point) > Self.tapTravel
-            state = .button(now, start: start, began: began, spent: spent || strayed)
-            return now == i ? [] : [.buttonTouched(now)]
+        case .button(let i, let spent):
+            let now = geometry.button(x: touch.x, y: touch.y, wasOn: i != nil)
+            guard now != i else { return [] }
+            state = .button(now, spent: spent)
+            return [now.map(PadEvent.buttonTouched) ?? .buttonLeft]
 
         case .middle(var points, let drawing):
             guard points[points.count - 1].distance(to: point) > 0.004 else { return [] }
@@ -155,10 +163,10 @@ public struct TouchTracker {
         case .slider:
             swallowTapUntil = time + 0.4
             return [.ended]
-        case .button(let i, _, let began, let spent):
+        case .button(let i, let spent):
             swallowTapUntil = time + 0.4
-            let tapped = !spent && time - began < Self.tapTime
-            return tapped ? [.buttonPressed(i), .ended] : [.ended]
+            if let i, !spent { return [.buttonPressed(i), .ended] }
+            return [.ended]
         case .middle(let points, let drawing):
             guard drawing else { return [.ended] }
             swallowTapUntil = time + 0.4
@@ -177,9 +185,9 @@ public struct TouchTracker {
         case .system: return (false, [])
         case .idle: return (time < swallowTapUntil, [])
         case .slider: return (true, [])
-        case .button(let i, let start, let began, _):
-            state = .button(i, start: start, began: began, spent: true)
-            return (true, [.buttonPressed(i)])
+        case .button(let i, _):
+            state = .button(i, spent: true)
+            return (true, i.map { [.buttonPressed($0)] } ?? [])
         case .middle(_, let drawing):
             if drawing { return (true, []) }
             // A still finger in the middle is an ordinary click, and may become a drag.

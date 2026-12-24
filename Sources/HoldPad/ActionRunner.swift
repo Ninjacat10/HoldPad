@@ -3,6 +3,8 @@ import HoldPadCore
 
 /// Carries out actions and slider steps.
 final class ActionRunner {
+    /// Called when there is nothing playing to move through.
+    var nothingPlaying: () -> Void = {}
     /// Most recently used first.
     private var recentApps: [NSRunningApplication] = []
     private var switcher: (apps: [NSRunningApplication], index: Int) = ([], 0)
@@ -39,6 +41,9 @@ final class ActionRunner {
         case .mute: Volume.toggleMute()
         case .brightnessUp: Brightness.level = Brightness.level.map { $0 + 0.0625 }
         case .brightnessDown: Brightness.level = Brightness.level.map { $0 - 0.0625 }
+        // The Screenshot app's own toolbar, where the person takes the picture.
+        case .screenshotScreen, .screenshotArea, .screenshotTools:
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app"))
         default: return false
         }
         return true
@@ -47,9 +52,9 @@ final class ActionRunner {
     private func perform(_ action: Action) {
         switch action.kind {
         case .none: break
-        case .playPause: Playback.toggle.perform()
-        case .nextTrack: Playback.next.perform()
-        case .previousTrack: Playback.previous.perform()
+        case .playPause: Playback.toggle()
+        case .nextTrack: Playback.change(forward: true, failed: nothingPlaying)
+        case .previousTrack: Playback.change(forward: false, failed: nothingPlaying)
         case .volumeUp: Keys.press(.volumeUp)
         case .volumeDown: Keys.press(.volumeDown)
         case .mute: Keys.press(.mute)
@@ -109,6 +114,9 @@ final class ActionRunner {
 
     // MARK: Sliders
 
+    /// How far one step of the video slider goes.
+    static let seekSeconds = 5.0
+
     func beginSlider(_ slider: SliderConfig) {
         if slider.kind == .apps { switcher = (openApps(), 0) }
     }
@@ -133,6 +141,9 @@ final class ActionRunner {
         case .scroll:
             Keys.scroll(Int32(steps * 14))
             return
+        case .seek:
+            Playback.skip(Double(steps) * Self.seekSeconds, failed: nothingPlaying)
+            return
         case .apps:
             guard switcher.apps.count > 1 else { return }
             let count = switcher.apps.count
@@ -151,9 +162,8 @@ final class ActionRunner {
             // Arrow keys always carry the fn flag; the system shortcut is not recognized without it.
             case .desktops: Keys.press(up ? 124 : 123, [.maskControl, .maskSecondaryFn])
             case .undoRedo: run(Action(up ? .redo : .undo))
-            case .seek: Keys.press(up ? 124 : 123, .maskSecondaryFn)
             case .custom: run(up ? slider.increase : slider.decrease)
-            case .off, .scroll, .apps: break
+            case .off, .scroll, .seek, .apps: break
             }
         }
     }

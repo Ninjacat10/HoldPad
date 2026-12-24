@@ -68,13 +68,24 @@ do {
     check(pad.lift() == [.buttonPressed(1), .ended], "tap presses")
     _ = pad.touch((0.2, 0.9))
     check(pad.touch((0.5, 0.9)) == [.buttonTouched(1)], "moved to the next button")
-    check(pad.lift() == [.ended], "a slide across is not a tap")
+    check(pad.lift() == [.buttonPressed(1), .ended], "lifting runs the button slid to")
+    _ = pad.touch((0.5, 0.9))
+    check(pad.touch((0.5, 0.75)).isEmpty, "a little below the row still counts")
+    check(pad.touch((0.5, 0.5)) == [.buttonLeft], "sliding off the row")
+    check(pad.tracker.ownsTouch && pad.lift() == [.ended], "runs nothing")
+    _ = pad.touch((0.5, 0.9)); _ = pad.touch((0.5, 0.5))
+    check(pad.touch((0.2, 0.9)) == [.buttonTouched(0)] && pad.lift() == [.buttonPressed(0), .ended], "sliding back on")
+    _ = pad.touch((0.5, 0.9))
+    check(pad.touch((0.98, 0.9)) == [.buttonTouched(2)], "past the end stays on the last button")
+    _ = pad.lift()
     _ = pad.touch((0.5, 0.9))
     let click = pad.tracker.click(time: pad.time)
     check(click.swallow && click.events == [.buttonPressed(1)], "a physical click presses")
     check(pad.lift() == [.ended], "and does not press again on lift")
-    _ = pad.touch((0.5, 0.9)); pad.time += 2
-    check(pad.lift() == [.ended], "a resting finger is not a tap")
+    _ = pad.touch((0.5, 0.9)); _ = pad.touch((0.2, 0.9)); _ = pad.tracker.click(time: pad.time); _ = pad.touch((0.5, 0.9))
+    check(pad.lift() == [.ended], "nothing more runs after a click")
+    _ = pad.touch((0.5, 0.9)); pad.held = false
+    check(pad.lift() == [.ended], "letting go of the key first runs nothing")
 }
 
 // Middle: clicks, drawing, two fingers
@@ -129,6 +140,15 @@ do {
     check(ShapeMatcher.match(draw(circle), in: [shapes[0], teach("circle 2", circle)]) == nil, "two alike: no guess")
     check(ShapeMatcher.similar(to: shapes[0].samples, in: [shapes[1], shapes[2]]) == nil, "different shapes")
     check(ShapeMatcher.similar(to: teach("again", circle).samples, in: shapes)?.name == "circle", "warns about a twin")
+    let starters = PadShape.starters
+    for (shape, f) in zip(starters, [{ circle(0.25 - $0) }, tick, zed]) {
+        for size in [0.15, 0.4, 1] { check(ShapeMatcher.match(draw(f, size: size), in: starters)?.name == shape.name, "starter \(shape.name) size \(size)") }
+    }
+    for start in stride(from: 0.15, through: 0.35, by: 0.05) {
+        check(ShapeMatcher.match(draw { circle(start - $0) }, in: starters)?.name == "Circle", "circle clockwise from \(start)")
+        check(ShapeMatcher.match(draw { circle(start + $0) }, in: starters)?.name == "Circle", "circle the other way from \(start)")
+    }
+    check(ShapeMatcher.match(draw { ($0, 0) }, in: starters) == nil, "a line is no starter shape")
     check(ShapeMatcher.normalize([]) == nil && ShapeMatcher.normalize([PadPoint(1, 1), PadPoint(1, 1)]) == nil, "empty strokes")
 }
 
@@ -151,6 +171,11 @@ do {
     check(other.shapes == [shape] && other.layouts[1].bundleIDs == ["com.apple.Safari"], "import brings shapes and apps")
     file.merge(into: &other)
     check(other.shapes.count == 1 && other.layouts[2].bundleIDs.isEmpty && other.layouts[2].id != other.layouts[1].id, "second import does not clash")
+
+    let first = PadSettings.firstRun
+    check(first.shapes.count == 3 && first.layouts[0].shapeActions.count == 3 && first.layouts[0].bottom.kind == .seek, "first run")
+    check(first.layouts[0].buttons.allSatisfy { !$0.action.kind.needsPermission }, "first run works without permission")
+    check(first.shapes == PadSettings.firstRun.shapes, "starter shapes keep their ids")
 
     settings.layouts = []; settings.holdKeys = []
     settings.repair()

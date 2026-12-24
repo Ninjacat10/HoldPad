@@ -12,8 +12,8 @@ final class Indicator {
         show(.pad(layout, .none), position)
     }
 
-    func showSlider(_ layout: PadLayout, _ edge: PadEdge, level: Double?, style: IndicatorStyle, position: IndicatorPosition) {
-        present(style, position, layout, .slider(edge, level), alone: .slider(layout[edge].kind, level))
+    func showSlider(_ layout: PadLayout, _ edge: PadEdge, level: Double?, travel: Int, style: IndicatorStyle, position: IndicatorPosition) {
+        present(style, position, layout, .slider(edge, level), alone: .slider(layout[edge].kind, level, travel: travel))
     }
 
     func showButton(_ layout: PadLayout, _ index: Int, style: IndicatorStyle, position: IndicatorPosition) {
@@ -24,13 +24,15 @@ final class Indicator {
         present(style, position, layout, .stroke(points), alone: .stroke(points))
     }
 
-    func showResult(_ action: Action, style: IndicatorStyle, position: IndicatorPosition) {
+    func showResult(_ action: Action, shape: PadShape? = nil, style: IndicatorStyle, position: IndicatorPosition) {
         guard style != .hidden else { return }
-        show(.result(action), position)
+        show(.result(action, shape), position)
     }
 
     /// Shown even when the indicator is hidden: it explains why nothing happened.
-    func showMessage(_ text: String, position: IndicatorPosition) { show(.message(text), position) }
+    func showMessage(_ text: String, symbol: String = "lock.fill", position: IndicatorPosition) {
+        show(.message(text, symbol), position)
+    }
 
     /// The touch ended: fades out soon, or goes back to the idle pad.
     func finish(style: IndicatorStyle) {
@@ -112,11 +114,11 @@ enum PadHighlight: Equatable {
 
 enum IndicatorContent: Equatable {
     case empty
-    case slider(SliderKind, Double?)
+    case slider(SliderKind, Double?, travel: Int)
     case buttons(PadLayout, Int)
     case stroke([PadPoint])
-    case result(Action)
-    case message(String)
+    case result(Action, PadShape?)
+    case message(String, String)
     case pad(PadLayout, PadHighlight)
 }
 
@@ -140,7 +142,10 @@ struct IndicatorView: View {
     @ViewBuilder private var content: some View {
         switch model.content {
         case .empty: EmptyView()
-        case .slider(let kind, let level):
+        case .slider(.seek, _, let travel) where travel != 0:
+            Label("\(travel > 0 ? "Forward" : "Back") \(Int(Double(abs(travel)) * ActionRunner.seekSeconds)) s",
+                  systemImage: travel > 0 ? "forward.fill" : "backward.fill").font(.title3).monospacedDigit()
+        case .slider(let kind, let level, _):
             HStack(spacing: 12) {
                 Image(systemName: kind.symbol).frame(width: 24)
                 if let level {
@@ -164,10 +169,25 @@ struct IndicatorView: View {
         case .stroke(let points):
             StrokeShape(points: points, fit: false).stroke(Color.accentColor, style: .init(lineWidth: 4, lineCap: .round, lineJoin: .round))
                 .frame(width: 208, height: 130)
-        case .result(let action):
-            Label(action.title, systemImage: action.kind.symbol).font(.title3)
-        case .message(let text):
-            Label(text, systemImage: "lock.fill")
+                .overlay {
+                    if let tip = points.last {
+                        Circle().fill(.white).frame(width: 9, height: 9)
+                            .position(x: tip.x / PadGeometry.aspect * 208, y: (1 - tip.y) * 130)
+                    }
+                }
+        case .result(let action, let shape):
+            HStack(spacing: 10) {
+                if let shape {
+                    StrokeShape(points: shape.samples.first ?? [], fit: true)
+                        .stroke(Color.accentColor, style: .init(lineWidth: 2.5, lineCap: .round, lineJoin: .round)).frame(width: 24, height: 22)
+                    Text(shape.name)
+                    Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary)
+                }
+                Label(action.title, systemImage: action.kind.symbol)
+            }
+            .font(.title3)
+        case .message(let text, let symbol):
+            Label(text, systemImage: symbol)
         case .pad(let layout, let highlight):
             PadView(layout: layout, highlight: highlight).frame(width: 352, height: 220)
         }

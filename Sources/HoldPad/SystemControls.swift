@@ -52,30 +52,121 @@ enum Volume {
 }
 
 /// Controls whatever is playing, in any app, through the private MediaRemote framework. Unlike
-/// pressing media keys, this needs no permission and tells us what the player can do.
+/// pressing media keys, this needs no permission. Used from the main thread only.
 enum Playback {
-    case toggle, next, previous
+    static let skipSeconds = 10.0
 
-    private typealias Reply = @convention(block) (UnsafeRawPointer?, CFArray?) -> Void
-    private typealias Send = @convention(c) (UInt32, CFDictionary?, DispatchQueue, @escaping Reply) -> Void
+    private enum Command: UInt32 { case toggle = 2, next = 4, previous = 5, skipForward = 17, skipBack = 18, jump = 24 }
+
+    private struct Player {
+        /// nil if the player does not say, as with live streams.
+        var position: Double?
+        var duration: Double?
+        var rate: Double
+        var commands: Set<UInt32>
+        var readAt: Double
+        func can(_ command: Command) -> Bool { commands.contains(command.rawValue) }
+    }
+
+    private typealias Send = @convention(c) (UInt32, CFDictionary?) -> Bool
+    private typealias Jump = @convention(c) (Double) -> Void
     private static let library = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW)
-    private static let send = library.flatMap { dlsym($0, "MRMediaRemoteSendCommandWithReply") }.map { unsafeBitCast($0, to: Send.self) }
-    private static let skipSeconds = 10.0
+    private static let sender = library.flatMap { dlsym($0, "MRMediaRemoteSendCommand") }.map { unsafeBitCast($0, to: Send.self) }
+    private static let jumper = library.flatMap { dlsym($0, "MRMediaRemoteSetElapsedTime") }.map { unsafeBitCast($0, to: Jump.self) }
 
-    /// Next and previous skip 10 seconds in players that have no other track to go to.
-    func perform() {
-        guard let send = Self.send else {
-            // Only works with permission, but it is all that is left.
-            Keys.press(self == .toggle ? .play : self == .next ? .next : .previous)
-            return
+    static func toggle() {
+        lastJump = nil
+        if sender == nil { Keys.press(.play) } else { send(.toggle) }
+    }
+
+    /// Goes to another track or, in a player that has none, skips 10 seconds.
+    static func change(forward: Bool, failed: @escaping () -> Void) {
+        lastJump = nil
+        let command = forward ? Command.next : .previous
+        read { player in
+            // Players also accept commands they ignore, so go by what they say they support.
+            if player.map({ $0.can(command) }) ?? true { send(command) } else { skip(forward ? skipSeconds : -skipSeconds, failed: failed) }
         }
-        let command: UInt32 = self == .toggle ? 2 : self == .next ? 4 : 5
-        send(command, nil, .main) { _, result in
-            // One status per player, 0 for success. No statuses means nothing is playing.
-            let statuses = (result as? [NSNumber] ?? []).map(\.intValue)
-            guard self != .toggle, !statuses.isEmpty, !statuses.contains(0) else { return }
-            let options = ["kMRMediaRemoteOptionSkipInterval": Self.skipSeconds] as CFDictionary
-            send(self == .next ? 17 : 18, options, .main) { _, _ in }
+    }
+
+    // MARK: Moving through
+
+    private static var pending = 0.0, reading = false
+    /// Players report a jump late, so quick steps build on our own last one.
+    private static var lastJump: Player?
+
+    static func skip(_ seconds: Double, failed: @escaping () -> Void) {
+        if let last = lastJump, now - last.readAt < 1.5 { move(last, by: seconds, failed: failed); return }
+        pending += seconds
+        guard !reading else { return }
+        reading = true
+        read { player in
+            let total = pending
+            pending = 0
+            reading = false
+            move(player, by: total, failed: failed)
+        }
+    }
+
+    private static func move(_ player: Player?, by seconds: Double, failed: () -> Void) {
+        if var player, let position = player.position, player.can(.jump), let jumper {
+            let end = player.duration.map { max($0 - 1, 0) } ?? .infinity
+            let target = min(max(position + (now - player.readAt) * player.rate + seconds, 0), end)
+            jumper(target)
+            player.position = target
+            player.readAt = now
+            lastJump = player
+        } else if let player, player.can(seconds > 0 ? .skipForward : .skipBack) {
+            send(seconds > 0 ? .skipForward : .skipBack, ["kMRMediaRemoteOptionSkipInterval": abs(seconds)] as CFDictionary)
+        } else if AXIsProcessTrusted() {
+            for _ in 0..<max(1, min(Int(abs(seconds) / 5), 10)) { Keys.press(seconds > 0 ? 124 : 123, .maskSecondaryFn) }
+        } else {
+            failed()
+        }
+    }
+
+    // MARK: Talking to macOS
+
+    private static var now: Double { ProcessInfo.processInfo.systemUptime }
+
+    private static func send(_ command: Command, _ options: CFDictionary? = nil) { _ = sender?(command.rawValue, options) }
+
+    /// Since macOS 15.4 only Apple's own programs may read what is playing, so this asks osascript,
+    /// which is one. It reads the position, length and speed, not what is playing.
+    private static let script = """
+        ObjC.import("Foundation");
+        $.NSBundle.bundleWithPath("/System/Library/PrivateFrameworks/MediaRemote.framework/").load;
+        const request = $.NSClassFromString("MRNowPlayingRequest"), info = request.localNowPlayingItem.nowPlayingInfo;
+        const raw = key => info.valueForKey("kMRMediaRemoteNowPlayingInfo" + key), value = key => ObjC.deepUnwrap(raw(key));
+        const list = request.localSupportedCommands, commands = [];
+        for (let i = 0; i < list.count; i++) { const c = list.objectAtIndex(i); if (c.isEnabled) commands.push(Number(c.command)); }
+        const elapsed = value("ElapsedTime"), rate = value("PlaybackRate") || 0;
+        let age = 0;
+        try { age = Math.max(0, -raw("Timestamp").timeIntervalSinceNow); } catch (e) {}
+        JSON.stringify({ position: elapsed == null ? null : elapsed + age * rate, duration: value("Duration"), rate, commands });
+        """
+
+    /// Takes about 50 ms. Gives nil when nothing is playing.
+    private static func read(_ done: @escaping (Player?) -> Void) {
+        DispatchQueue.global(qos: .userInteractive).async {
+            let process = Process(), output = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            process.arguments = ["-l", "JavaScript", "-e", script]
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            var player: Player?
+            if (try? process.run()) != nil {
+                DispatchQueue.global().asyncAfter(deadline: .now() + 2) { if process.isRunning { process.terminate() } }
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                if let reply = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    let commands = (reply["commands"] as? [NSNumber] ?? []).map(\.uint32Value)
+                    let duration = reply["duration"] as? Double
+                    player = Player(position: reply["position"] as? Double, duration: duration.flatMap { $0 > 0 ? $0 : nil },
+                                    rate: reply["rate"] as? Double ?? 0, commands: Set(commands), readAt: now)
+                }
+            }
+            DispatchQueue.main.async { done(player) }
         }
     }
 }

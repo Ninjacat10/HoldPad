@@ -18,11 +18,18 @@ final class PadController: ObservableObject {
     private var held = false
     private var frozenAt: CGPoint?
     private var swallowNextUp: Set<Int64> = []
+    /// Steps since the current slide began.
+    private var travel = 0
     private var showPad: DispatchWorkItem?
     private var timer: Timer?
 
     init(store: SettingsStore) {
         self.store = store
+        runner.nothingPlaying = { [weak self] in
+            guard let self else { return }
+            self.indicator.showMessage("Nothing is playing", symbol: "play.slash", position: self.store.settings.indicatorPosition)
+            self.indicator.finish(style: self.store.settings.indicator)
+        }
         reader = TrackpadReader { [weak self] device, touches in self?.frame(device, touches) }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.setHeld(false)
@@ -110,8 +117,9 @@ final class PadController: ObservableObject {
             indicator.showMessage("\(layout[edge].kind.title) needs permission", position: position)
         case .sliderStep(let edge, _) where layout[edge].kind.needsPermission && !hasPermission: break
         case .sliderBegan(let edge):
+            travel = 0
             runner.beginSlider(layout[edge])
-            indicator.showSlider(layout, edge, level: runner.level(of: layout[edge]), style: style, position: position)
+            indicator.showSlider(layout, edge, level: runner.level(of: layout[edge]), travel: 0, style: style, position: position)
         case .sliderStep(let edge, let steps):
             if layout[edge].kind == .custom {
                 let action = steps > 0 ? layout[edge].increase : layout[edge].decrease
@@ -120,14 +128,18 @@ final class PadController: ObservableObject {
             } else {
                 runner.step(layout[edge], by: steps)
             }
+            travel += steps
             tick()
-            indicator.showSlider(layout, edge, level: runner.level(of: layout[edge]), style: style, position: position)
+            indicator.showSlider(layout, edge, level: runner.level(of: layout[edge]), travel: travel, style: style, position: position)
         case .buttonTouched(let i):
             tick()
             indicator.showButton(layout, i, style: style, position: position)
+        case .buttonLeft:
+            indicator.finish(style: style)
         case .buttonPressed(let i):
-            guard layout.buttons.indices.contains(i) else { return }
-            perform(layout.buttons[i].action, position)
+            guard layout.buttons.indices.contains(i), layout.buttons[i].action.kind != .none else { return }
+            let action = layout.buttons[i].action
+            if perform(action, position) { indicator.showResult(action, style: style, position: position) }
         case .strokeChanged(let points):
             indicator.showStroke(layout, points, style: style, position: position)
         case .strokeEnded(let points):
@@ -136,7 +148,7 @@ final class PadController: ObservableObject {
             guard let shape = ShapeMatcher.match(points, in: candidates),
                   let action = layout.shapeActions[shape.id.uuidString] else { return }
             tick()
-            if perform(action, position) { indicator.showResult(action, style: style, position: position) }
+            if perform(action, position) { indicator.showResult(action, shape: shape, style: style, position: position) }
         case .ended:
             indicator.finish(style: held ? style : .hidden)
         }

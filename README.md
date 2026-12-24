@@ -6,9 +6,9 @@ Hold a key and your Mac's trackpad becomes a control pad. Let go and it is a tra
 
 While you hold the key (right ⌘ unless you change it):
 
-- **Edges are sliders.** Volume, brightness, keyboard brightness, scroll, zoom, apps, tabs, desktops, undo/redo, arrow-key seeking, or two actions of your own. Left, right and bottom.
-- **The top is a row of buttons.** Up to eight. Rows of three or fewer can have different widths.
-- **The middle is for drawing.** Teach it a one-stroke shape by drawing it three times, then draw it to run an action. If a drawing is not a clear match, nothing happens.
+- **Edges are sliders.** Volume, brightness, keyboard brightness, scroll, zoom, apps, tabs, desktops, undo/redo, moving through a video, or two actions of your own. Left, right and bottom.
+- **The top is a row of buttons.** Tap one, or slide across and lift on the one you want. Slide down off the row to run nothing. Up to eight. Rows of three or fewer can have different widths.
+- **The middle is for drawing.** Circle, Check and Z are ready to use. Teach it a one-stroke shape by drawing it three times, then draw it to run an action. If a drawing is not a clear match, nothing happens.
 - **Two or more fingers stay with macOS**, and so does an ordinary click in the middle.
 
 Each app can have its own layout. Layouts can be exported and imported, and there are eleven templates to start from. Any part you switch off goes back to being plain trackpad.
@@ -33,9 +33,9 @@ Move `dist/HoldPad.app` to Applications and open it. HoldPad lives in the menu b
 
 ### Permission
 
-HoldPad works without any special permission for volume, brightness, playback, switching apps, Mission Control, and opening apps, links and Shortcuts.
+HoldPad works without any special permission for volume, brightness, playback, moving through videos, switching apps, Mission Control, and opening apps, links and Shortcuts.
 
-Anything that presses keys (copy, tabs, scroll, zoom, shortcuts, typed text) needs macOS's Accessibility permission. So does hiding clicks: without it, a tap or click on the pad can also click what is under the pointer. Settings has a button that asks for it.
+Anything that presses keys (copy, tabs, scroll, zoom, shortcuts, typed text) needs macOS's Accessibility permission. Screenshots work either way, but without the permission they open the macOS screenshot toolbar instead of taking the picture at once. So does hiding clicks: without it, a tap or click on the pad can also click what is under the pointer. Settings has a button that asks for it.
 
 In macOS 27.3 and later the permission may be called System & App Protection Override. [Apple describes it](https://support.apple.com/en-us/149699) as access to all your data and everything you do, so allow it only if you want those extras and trust the build you are running.
 
@@ -51,10 +51,10 @@ HoldPad has no network code. Touches are used as they arrive and are never store
 
 ## Good to know
 
-- macOS has no public API for touches outside an app's own window. HoldPad reads them through the private `MultitouchSupport` framework, and sets brightness through `DisplayServices`. A macOS update could break either, and the App Store does not allow them.
+- macOS has no public API for touches outside an app's own window. HoldPad reads them through the private `MultitouchSupport` framework, sets brightness through `DisplayServices`, and controls playback through `MediaRemote`. A macOS update could break any of them, and the App Store does not allow them.
 - Many actions press the standard keyboard shortcut, so they do nothing if you have changed or turned off that shortcut.
 - Play/Pause, Next and Previous control whatever macOS considers to be playing, in any app or browser. Where there is no next or previous track, they skip 10 seconds instead. A few players do not take part in this system, and those cannot be controlled.
-- "Seek" presses the left and right arrow keys, which works in most video players but not in every app.
+- "Move Through Video" goes 5 seconds per step in whatever is playing. Since macOS 15.4 only Apple's own programs may read the playback position, so HoldPad asks `osascript`, which is part of macOS, for it. It reads the position, length, speed and supported commands, not what is playing. This too could stop working after a macOS update.
 
 ## Development
 
