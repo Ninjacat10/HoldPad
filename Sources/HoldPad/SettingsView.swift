@@ -68,7 +68,7 @@ struct GeneralTab: View {
             }
             Section {
                 Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: setLogin))
-                if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
+                if let loginError { LoginProblem(text: loginError) }
             }
         }
         .formStyle(.grouped)
@@ -91,9 +91,22 @@ struct GeneralTab: View {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginError = nil
         } catch {
-            loginError = error.localizedDescription
+            // macOS ties the entry to one build in one place, and refuses a newer build that has moved.
+            loginError = (error as NSError).code == Int(EPERM) ? LoginProblem.staleEntry : error.localizedDescription
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+struct LoginProblem: View {
+    static let staleEntry = "macOS refused, most likely because it still has an entry for an older copy of HoldPad. In Login Items, select HoldPad under Open at Login and click −. Then click + and choose this copy of HoldPad."
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+        }
     }
 }
 

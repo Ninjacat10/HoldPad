@@ -52,6 +52,7 @@ HoldPad has no network code. Touches are used as they arrive and are never store
 ## Good to know
 
 - macOS has no public API for touches outside an app's own window. HoldPad reads them through the private `MultitouchSupport` framework, sets brightness through `DisplayServices`, and controls playback through `MediaRemote`. A macOS update could break any of them, and the App Store does not allow them.
+- If "Open at login" is refused after you update and move HoldPad, macOS still has an entry for the old copy. Remove HoldPad in **System Settings > General > Login Items & Extensions**, then add it again with **+**.
 - Many actions press the standard keyboard shortcut, so they do nothing if you have changed or turned off that shortcut.
 - Play/Pause, Next and Previous control whatever macOS considers to be playing, in any app or browser. Where there is no next or previous track, they skip 10 seconds instead. A few players do not take part in this system, and those cannot be controlled.
 - "Move Through Video" goes 5 seconds per step in whatever is playing. Since macOS 15.4 only Apple's own programs may read the playback position, so HoldPad asks `osascript`, which is part of macOS, for it. It reads the position, length, speed and supported commands, not what is playing. This too could stop working after a macOS update.

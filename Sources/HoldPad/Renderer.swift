@@ -26,6 +26,7 @@ enum Renderer {
         save(GeneralTab(store: store, controller: controller), page, "settings-general", folder)
         save(LayoutsTab(store: store).padding().background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 780, height: 980), "settings-layouts", folder)
         save(ShapesTab(store: store, controller: controller), page, "settings-shapes", folder)
+        save(Form { LoginProblem(text: LoginProblem.staleEntry) }.formStyle(.grouped), NSSize(width: 780, height: 160), "settings-login-problem", folder)
         save(TeachSheet(store: store, controller: controller), nil, "settings-teach", folder)
         save(TrySheet(store: store, controller: controller), nil, "settings-try", folder)
         save(indicator(.slider(.seek, nil, travel: 3)), nil, "indicator-seek", folder)
