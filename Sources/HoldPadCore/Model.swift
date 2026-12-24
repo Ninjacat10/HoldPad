@@ -41,30 +41,6 @@ public enum HoldKey: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Virtual key codes, any of which satisfies this key.
-    var keyCodes: [UInt16] {
-        switch self {
-        case .leftCommand: return [55]
-        case .rightCommand: return [54]
-        case .anyCommand: return [55, 54]
-        case .leftOption: return [58]
-        case .rightOption: return [61]
-        case .anyOption: return [58, 61]
-        case .leftControl: return [59]
-        case .rightControl: return [62]
-        case .anyControl: return [59, 62]
-        case .leftShift: return [56]
-        case .rightShift: return [60]
-        case .anyShift: return [56, 60]
-        case .fn: return [63]
-        }
-    }
-
-    /// The same test as `isHeld(_:flags:)`, by asking about single keys.
-    public static func isHeld(_ keys: [HoldKey], isDown: (UInt16) -> Bool) -> Bool {
-        !keys.isEmpty && keys.allSatisfy { $0.keyCodes.contains(where: isDown) }
-    }
-
     public var title: String {
         switch self {
         case .leftCommand: return "Left ⌘"

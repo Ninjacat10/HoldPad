@@ -88,9 +88,9 @@ final class PadController: ObservableObject {
     private func frame(_ device: Int, _ touches: [Touch]) {
         if tap == nil {
             // Without permission nobody tells us about key presses, but we may ask.
-            setHeld(store.settings.enabled && HoldKey.isHeld(store.settings.holdKeys) {
-                CGEventSource.keyState(.combinedSessionState, key: $0)
-            })
+            // Flags, not key codes: macOS reports right ⌘ under the left one's code here.
+            let flags = CGEventSource.flagsState(.combinedSessionState).rawValue
+            setHeld(store.settings.enabled && HoldKey.isHeld(store.settings.holdKeys, flags: flags))
         } else if held, !HoldKey.couldBeHeld(store.settings.holdKeys, flags: CGEventSource.flagsState(.combinedSessionState).rawValue) {
             setHeld(false)
         }

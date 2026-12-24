@@ -53,6 +53,7 @@ HoldPad has no network code. Touches are used as they arrive and are never store
 
 - macOS has no public API for touches outside an app's own window. HoldPad reads them through the private `MultitouchSupport` framework, and sets brightness through `DisplayServices`. A macOS update could break either, and the App Store does not allow them.
 - Many actions press the standard keyboard shortcut, so they do nothing if you have changed or turned off that shortcut.
+- Play/Pause, Next and Previous control whatever macOS considers to be playing, in any app or browser. Where there is no next or previous track, they skip 10 seconds instead. A few players do not take part in this system, and those cannot be controlled.
 - "Seek" presses the left and right arrow keys, which works in most video players but not in every app.
 
 ## Development

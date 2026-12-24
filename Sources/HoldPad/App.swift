@@ -90,25 +90,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-/// `HoldPad --diagnose` prints what the app can see on this Mac, then live touches for 10 seconds.
+/// `HoldPad --diagnose [seconds]` prints what the app can see on this Mac, then live keys, touches
+/// and what the default layout makes of them. It carries out no actions.
 enum Diagnostics {
     static func run() -> Never {
         setvbuf(stdout, nil, _IOLBF, 0)
-        var frames = 0
+        let seconds = CommandLine.arguments.last.flatMap(Double.init) ?? 10
+        let layout = PadLayout(name: "")
+        let holdKeys = SettingsStore().settings.holdKeys
+        var tracker = TouchTracker(), frames = 0, heldFrames = 0, lastKeys = ""
+
+        func keys() -> String {
+            func down(_ state: CGEventSourceStateID) -> String {
+                [54, 55, 58, 61, 59, 62, 56, 60, 63].filter { CGEventSource.keyState(state, key: $0) }.map(String.init).joined(separator: ",")
+            }
+            return "keys session[\(down(.combinedSessionState))] hardware[\(down(.hidSystemState))] flags session "
+                + String(CGEventSource.flagsState(.combinedSessionState).rawValue, radix: 16)
+                + " hardware " + String(CGEventSource.flagsState(.hidSystemState).rawValue, radix: 16)
+        }
+        func report() {
+            let now = keys()
+            if now != lastKeys { lastKeys = now; print(now) }
+        }
         let reader = TrackpadReader { _, touches in
             frames += 1
-            if frames % 10 == 1, !touches.isEmpty {
-                print(touches.map { String(format: "#%d %.2f,%.2f", $0.id, $0.x, $0.y) }.joined(separator: "  "))
+            report()
+            let held = HoldKey.isHeld(holdKeys, flags: CGEventSource.flagsState(.combinedSessionState).rawValue)
+            if held { heldFrames += 1 }
+            if frames % 20 == 1, !touches.isEmpty {
+                print("touch " + touches.map { String(format: "#%d %.2f,%.2f", $0.id, $0.x, $0.y) }.joined(separator: "  "))
+            }
+            for event in tracker.update(touches, held: held, time: ProcessInfo.processInfo.systemUptime, layout: layout) {
+                if case .strokeChanged = event { continue }
+                print("event \(event)".prefix(80))
             }
         }
         print("Trackpads: \(reader.trackpadCount)")
         print("Permission: \(AXIsProcessTrusted() ? "yes" : "no")")
         print("Volume: \(Volume.level.map { String(format: "%.2f", $0) } ?? "not available")")
         print("Brightness: \(Brightness.level.map { String(format: "%.2f", $0) } ?? "not available")")
-        print("Pressing right ⌘ now: \(CGEventSource.keyState(.combinedSessionState, key: 54) ? "yes" : "no")")
-        print("Touch the trackpad now…")
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 10))
-        print("Touch frames: \(frames)")
+        print("Hold \(holdKeys.map(\.title).joined(separator: " + ")) and touch the trackpad now…")
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in report() }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+        timer.invalidate()
+        print("Touch frames: \(frames), with the key held: \(heldFrames)")
         exit(0)
     }
 }

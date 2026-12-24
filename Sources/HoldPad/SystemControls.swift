@@ -51,15 +51,33 @@ enum Volume {
     }
 }
 
-/// Playback control through the private MediaRemote framework, for when we may not press media keys.
-enum Playback: UInt32 {
-    case toggle = 2, next = 4, previous = 5
+/// Controls whatever is playing, in any app, through the private MediaRemote framework. Unlike
+/// pressing media keys, this needs no permission and tells us what the player can do.
+enum Playback {
+    case toggle, next, previous
 
-    private typealias Send = @convention(c) (UInt32, CFDictionary?) -> Bool
-    private static let send = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW)
-        .flatMap { dlsym($0, "MRMediaRemoteSendCommand") }.map { unsafeBitCast($0, to: Send.self) }
+    private typealias Reply = @convention(block) (UnsafeRawPointer?, CFArray?) -> Void
+    private typealias Send = @convention(c) (UInt32, CFDictionary?, DispatchQueue, @escaping Reply) -> Void
+    private static let library = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW)
+    private static let send = library.flatMap { dlsym($0, "MRMediaRemoteSendCommandWithReply") }.map { unsafeBitCast($0, to: Send.self) }
+    private static let skipSeconds = 10.0
 
-    func perform() { _ = Self.send?(rawValue, nil) }
+    /// Next and previous skip 10 seconds in players that have no other track to go to.
+    func perform() {
+        guard let send = Self.send else {
+            // Only works with permission, but it is all that is left.
+            Keys.press(self == .toggle ? .play : self == .next ? .next : .previous)
+            return
+        }
+        let command: UInt32 = self == .toggle ? 2 : self == .next ? 4 : 5
+        send(command, nil, .main) { _, result in
+            // One status per player, 0 for success. No statuses means nothing is playing.
+            let statuses = (result as? [NSNumber] ?? []).map(\.intValue)
+            guard self != .toggle, !statuses.isEmpty, !statuses.contains(0) else { return }
+            let options = ["kMRMediaRemoteOptionSkipInterval": Self.skipSeconds] as CFDictionary
+            send(self == .next ? 17 : 18, options, .main) { _, _ in }
+        }
+    }
 }
 
 /// Brightness of the main display, through the private DisplayServices framework.

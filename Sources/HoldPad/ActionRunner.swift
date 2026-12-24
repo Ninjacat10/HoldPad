@@ -34,9 +34,6 @@ final class ActionRunner {
     /// Does what a media key would, without pressing one.
     private func runWithoutKeys(_ kind: ActionKind) -> Bool {
         switch kind {
-        case .playPause: Playback.toggle.perform()
-        case .nextTrack: Playback.next.perform()
-        case .previousTrack: Playback.previous.perform()
         case .volumeUp: Volume.level = Volume.level.map { $0 + 0.0625 }
         case .volumeDown: Volume.level = Volume.level.map { $0 - 0.0625 }
         case .mute: Volume.toggleMute()
@@ -50,9 +47,9 @@ final class ActionRunner {
     private func perform(_ action: Action) {
         switch action.kind {
         case .none: break
-        case .playPause: Keys.press(.play)
-        case .nextTrack: Keys.press(.next)
-        case .previousTrack: Keys.press(.previous)
+        case .playPause: Playback.toggle.perform()
+        case .nextTrack: Playback.next.perform()
+        case .previousTrack: Playback.previous.perform()
         case .volumeUp: Keys.press(.volumeUp)
         case .volumeDown: Keys.press(.volumeDown)
         case .mute: Keys.press(.mute)
