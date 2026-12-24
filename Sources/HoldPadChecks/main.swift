@@ -30,6 +30,9 @@ check(!HoldKey.isHeld([.rightCommand], flags: 0x100008), "left command is not ri
 check(HoldKey.isHeld([.anyCommand], flags: 0x100008), "either command")
 check(!HoldKey.isHeld([.rightCommand, .fn], flags: 0x100010), "a combination needs every key")
 check(!HoldKey.isHeld([], flags: .max), "no keys never activates")
+check(HoldKey.isHeld([.rightCommand]) { $0 == 54 } && !HoldKey.isHeld([.rightCommand]) { $0 == 55 }, "right command by key code")
+check(HoldKey.isHeld([.anyShift, .fn]) { $0 == 60 || $0 == 63 } && !HoldKey.isHeld([]) { _ in true }, "combinations by key code")
+check(!SliderKind.volume.needsPermission && !ActionKind.playPause.needsPermission && ActionKind.copy.needsPermission, "what needs permission")
 
 // Without the key, everything belongs to macOS
 do {

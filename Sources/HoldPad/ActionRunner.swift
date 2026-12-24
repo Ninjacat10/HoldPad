@@ -20,7 +20,34 @@ final class ActionRunner {
 
     // MARK: Actions
 
-    func run(_ action: Action) {
+    /// Returns false if macOS has not allowed what the action needs.
+    @discardableResult
+    func run(_ action: Action) -> Bool {
+        if !AXIsProcessTrusted() {
+            if action.kind.needsPermission { return false }
+            if runWithoutKeys(action.kind) { return true }
+        }
+        perform(action)
+        return true
+    }
+
+    /// Does what a media key would, without pressing one.
+    private func runWithoutKeys(_ kind: ActionKind) -> Bool {
+        switch kind {
+        case .playPause: Playback.toggle.perform()
+        case .nextTrack: Playback.next.perform()
+        case .previousTrack: Playback.previous.perform()
+        case .volumeUp: Volume.level = Volume.level.map { $0 + 0.0625 }
+        case .volumeDown: Volume.level = Volume.level.map { $0 - 0.0625 }
+        case .mute: Volume.toggleMute()
+        case .brightnessUp: Brightness.level = Brightness.level.map { $0 + 0.0625 }
+        case .brightnessDown: Brightness.level = Brightness.level.map { $0 - 0.0625 }
+        default: return false
+        }
+        return true
+    }
+
+    private func perform(_ action: Action) {
         switch action.kind {
         case .none: break
         case .playPause: Keys.press(.play)

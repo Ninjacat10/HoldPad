@@ -86,7 +86,12 @@ final class PadController: ObservableObject {
     // MARK: Touches
 
     private func frame(_ device: Int, _ touches: [Touch]) {
-        if held, !HoldKey.couldBeHeld(store.settings.holdKeys, flags: CGEventSource.flagsState(.combinedSessionState).rawValue) {
+        if tap == nil {
+            // Without permission nobody tells us about key presses, but we may ask.
+            setHeld(store.settings.enabled && HoldKey.isHeld(store.settings.holdKeys) {
+                CGEventSource.keyState(.combinedSessionState, key: $0)
+            })
+        } else if held, !HoldKey.couldBeHeld(store.settings.holdKeys, flags: CGEventSource.flagsState(.combinedSessionState).rawValue) {
             setHeld(false)
         }
         var tracker = trackers[device] ?? TouchTracker()
@@ -101,11 +106,20 @@ final class PadController: ObservableObject {
         let settings = store.settings
         let style = settings.indicator, position = settings.indicatorPosition
         switch event {
+        case .sliderBegan(let edge) where layout[edge].kind.needsPermission && !hasPermission:
+            indicator.showMessage("\(layout[edge].kind.title) needs permission", position: position)
+        case .sliderStep(let edge, _) where layout[edge].kind.needsPermission && !hasPermission: break
         case .sliderBegan(let edge):
             runner.beginSlider(layout[edge])
             indicator.showSlider(layout, edge, level: runner.level(of: layout[edge]), style: style, position: position)
         case .sliderStep(let edge, let steps):
-            runner.step(layout[edge], by: steps)
+            if layout[edge].kind == .custom {
+                let action = steps > 0 ? layout[edge].increase : layout[edge].decrease
+                guard perform(action, position) else { return }
+                if abs(steps) > 1 { runner.step(layout[edge], by: steps - steps.signum()) }
+            } else {
+                runner.step(layout[edge], by: steps)
+            }
             tick()
             indicator.showSlider(layout, edge, level: runner.level(of: layout[edge]), style: style, position: position)
         case .buttonTouched(let i):
@@ -113,7 +127,7 @@ final class PadController: ObservableObject {
             indicator.showButton(layout, i, style: style, position: position)
         case .buttonPressed(let i):
             guard layout.buttons.indices.contains(i) else { return }
-            runner.run(layout.buttons[i].action)
+            perform(layout.buttons[i].action, position)
         case .strokeChanged(let points):
             indicator.showStroke(layout, points, style: style, position: position)
         case .strokeEnded(let points):
@@ -122,11 +136,17 @@ final class PadController: ObservableObject {
             guard let shape = ShapeMatcher.match(points, in: candidates),
                   let action = layout.shapeActions[shape.id.uuidString] else { return }
             tick()
-            runner.run(action)
-            indicator.showResult(action, style: style, position: position)
+            if perform(action, position) { indicator.showResult(action, style: style, position: position) }
         case .ended:
             indicator.finish(style: held ? style : .hidden)
         }
+    }
+
+    @discardableResult
+    private func perform(_ action: Action, _ position: IndicatorPosition) -> Bool {
+        let done = runner.run(action)
+        if !done { indicator.showMessage("\(action.title) needs permission", position: position) }
+        return done
     }
 
     private func tick() {
@@ -139,7 +159,7 @@ final class PadController: ObservableObject {
     /// Holds the pointer still exactly while one of our touches is down.
     private func updatePointer() {
         let owned = trackers.values.contains { $0.ownsTouch }
-        if owned, frozenAt == nil, tap != nil {
+        if owned, frozenAt == nil {
             frozenAt = CGEvent(source: nil)?.location
             CGAssociateMouseAndMouseCursorPosition(0)
         } else if !owned, frozenAt != nil {

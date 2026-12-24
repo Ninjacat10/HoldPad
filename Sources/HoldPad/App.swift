@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let toggle = menu.addItem(withTitle: "Enabled", action: #selector(toggleEnabled), keyEquivalent: "")
         toggle.state = store.settings.enabled ? .on : .off
         if !controller.hasPermission {
-            menu.addItem(withTitle: "Needs Permission…", action: #selector(showSettings), keyEquivalent: "")
+            menu.addItem(withTitle: "Allow Key Presses…", action: #selector(showSettings), keyEquivalent: "")
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
@@ -105,6 +105,7 @@ enum Diagnostics {
         print("Permission: \(AXIsProcessTrusted() ? "yes" : "no")")
         print("Volume: \(Volume.level.map { String(format: "%.2f", $0) } ?? "not available")")
         print("Brightness: \(Brightness.level.map { String(format: "%.2f", $0) } ?? "not available")")
+        print("Pressing right ⌘ now: \(CGEventSource.keyState(.combinedSessionState, key: 54) ? "yes" : "no")")
         print("Touch the trackpad now…")
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 10))
         print("Touch frames: \(frames)")

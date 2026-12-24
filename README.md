@@ -27,7 +27,11 @@ Move `dist/HoldPad.app` to Applications and open it. HoldPad lives in the menu b
 
 ### Permission
 
-HoldPad needs macOS's Accessibility permission to hold the pointer still during a touch and to press keys. Settings has a button that asks for it. The name and place of this permission differ between macOS versions, so follow what macOS shows.
+HoldPad works without any special permission for volume, brightness, playback, switching apps, Mission Control, and opening apps, links and Shortcuts.
+
+Anything that presses keys (copy, tabs, scroll, zoom, shortcuts, typed text) needs macOS's Accessibility permission. So does hiding clicks: without it, a tap or click on the pad can also click what is under the pointer. Settings has a button that asks for it.
+
+In macOS 27.3 and later the permission may be called System & App Protection Override. [Apple describes it](https://support.apple.com/en-us/149699) as access to all your data and everything you do, so allow it only if you want those extras and trust the build you are running.
 
 The build script signs the app ad hoc, so macOS treats every rebuild as a new app: remove the old entry and allow it again. To avoid that, sign with a certificate of your own:
 

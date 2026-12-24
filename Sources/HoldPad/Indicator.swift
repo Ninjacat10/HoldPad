@@ -29,16 +29,22 @@ final class Indicator {
         show(.result(action), position)
     }
 
+    /// Shown even when the indicator is hidden: it explains why nothing happened.
+    func showMessage(_ text: String, position: IndicatorPosition) { show(.message(text), position) }
+
     /// The touch ended: fades out soon, or goes back to the idle pad.
     func finish(style: IndicatorStyle) {
         if style == .fullPad, case .pad(let layout, _) = model.content {
             model.content = .pad(layout, .none)
             return
         }
-        hide(after: 0.6)
+        if case .message = model.content { hide(after: 1.5) } else { hide(after: 0.6) }
     }
 
-    func hide() { hide(after: 0.15) }
+    func hide() {
+        if case .message = model.content { return }
+        hide(after: 0.15)
+    }
 
     private func present(_ style: IndicatorStyle, _ position: IndicatorPosition, _ layout: PadLayout,
                          _ highlight: PadHighlight, alone: IndicatorContent) {
@@ -110,6 +116,7 @@ enum IndicatorContent: Equatable {
     case buttons(PadLayout, Int)
     case stroke([PadPoint])
     case result(Action)
+    case message(String)
     case pad(PadLayout, PadHighlight)
 }
 
@@ -159,6 +166,8 @@ struct IndicatorView: View {
                 .frame(width: 208, height: 130)
         case .result(let action):
             Label(action.title, systemImage: action.kind.symbol).font(.title3)
+        case .message(let text):
+            Label(text, systemImage: "lock.fill")
         case .pad(let layout, let highlight):
             PadView(layout: layout, highlight: highlight).frame(width: 352, height: 220)
         }

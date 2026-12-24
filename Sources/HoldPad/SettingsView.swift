@@ -31,10 +31,16 @@ struct GeneralTab: View {
         Form {
             if !controller.hasPermission {
                 Section {
-                    Text("HoldPad needs Accessibility permission to hold the pointer still and to press keys for you. It starts working as soon as you allow it.")
-                    Button("Ask macOS for Permission…") { controller.askForPermission() }
+                    Text("**Works now:** volume, brightness, playback, switching apps, Mission Control, and opening apps, links and Shortcuts.")
+                    Text("**Needs permission:** anything that presses keys, such as copy, tabs, scrolling and zoom. Without it, a tap or click on the pad can also click what is under the pointer.")
+                    Text("In macOS 27.3 and later this permission may be called System & App Protection Override. It gives an app access to all your data, so only allow it if you want these extras.")
+                        .foregroundStyle(.secondary)
+                    HStack {
+                        Button("Ask macOS for Permission…") { controller.askForPermission() }
+                        Button("Show HoldPad in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
+                    }
                 } header: {
-                    Label("Permission needed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Label("Optional permission", systemImage: "lock")
                 }
             }
             if controller.trackpadCount == 0 {

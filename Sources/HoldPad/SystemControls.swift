@@ -34,6 +34,14 @@ enum Volume {
         }
     }
 
+    static func toggleMute() {
+        guard let device else { return }
+        var a = address(kAudioDevicePropertyMute)
+        var value: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(device, &a, 0, nil, &size, &value) == noErr else { return }
+        setMuted(value == 0)
+    }
+
     private static func setMuted(_ muted: Bool) {
         guard let device else { return }
         var a = address(kAudioDevicePropertyMute)
@@ -41,6 +49,17 @@ enum Volume {
         var value: UInt32 = muted ? 1 : 0
         AudioObjectSetPropertyData(device, &a, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
     }
+}
+
+/// Playback control through the private MediaRemote framework, for when we may not press media keys.
+enum Playback: UInt32 {
+    case toggle = 2, next = 4, previous = 5
+
+    private typealias Send = @convention(c) (UInt32, CFDictionary?) -> Bool
+    private static let send = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW)
+        .flatMap { dlsym($0, "MRMediaRemoteSendCommand") }.map { unsafeBitCast($0, to: Send.self) }
+
+    func perform() { _ = Self.send?(rawValue, nil) }
 }
 
 /// Brightness of the main display, through the private DisplayServices framework.
