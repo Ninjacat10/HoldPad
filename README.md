@@ -15,6 +15,12 @@ Each app can have its own layout. Layouts can be exported and imported, and ther
 
 ![Layout settings](docs/settings-layouts.png)
 
+## Download
+
+Get the zip from [Releases](https://github.com/Ninjacat10/HoldPad/releases/latest), unzip it, and move HoldPad to Applications. It runs on Apple silicon and Intel Macs with macOS 14 or later.
+
+The download is not notarized by Apple, so macOS blocks it the first time. If you trust it, open **System Settings > Privacy & Security** and choose **Open Anyway** next to HoldPad. Otherwise, build it yourself.
+
 ## Build
 
 You need macOS 14 or later and Apple's Command Line Tools (`xcode-select --install`). Xcode is not required.

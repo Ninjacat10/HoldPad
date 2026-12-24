@@ -1,17 +1,23 @@
 #!/bin/bash
-# Builds dist/HoldPad.app. Set SIGN_IDENTITY to sign with a certificate instead of ad hoc.
+# Builds dist/HoldPad.app for this Mac, or with --release a zip for Apple silicon and Intel. Set SIGN_IDENTITY to sign with a certificate instead of ad hoc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${VERSION:-0.1.0}"
 APP="dist/HoldPad.app"
 
-swift build -c release --product HoldPad
-BIN="$(swift build -c release --show-bin-path)/HoldPad"
+ARCHS=("$(uname -m)")
+[[ "${1:-}" == "--release" ]] && ARCHS=(arm64 x86_64)
+BINS=()
+for ARCH in "${ARCHS[@]}"; do
+    BUILD=(swift build -c release --product HoldPad --triple "$ARCH-apple-macosx14.0" --scratch-path ".build/$ARCH")
+    "${BUILD[@]}"
+    BINS+=("$("${BUILD[@]}" --show-bin-path)/HoldPad")
+done
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/HoldPad"
+lipo -create "${BINS[@]}" -output "$APP/Contents/MacOS/HoldPad"
 
 ICONSET="$(mktemp -d)/HoldPad.iconset"
 swift scripts/make-icon.swift "$ICONSET"
@@ -39,3 +45,10 @@ PLIST
 codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
 echo "Built $APP"
+
+if [[ "${1:-}" == "--release" ]]; then
+    ZIP="dist/HoldPad-$VERSION.zip"
+    rm -f "$ZIP"
+    ditto -c -k --keepParent "$APP" "$ZIP"
+    (cd dist && shasum -a 256 "HoldPad-$VERSION.zip" | tee "HoldPad-$VERSION.zip.sha256")
+fi
