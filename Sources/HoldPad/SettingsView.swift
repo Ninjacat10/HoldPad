@@ -205,9 +205,9 @@ private struct LayoutEditor: View {
                 if !isDefault { apps }
             }
             Section("Edge sliders") {
-                slider("Left", $layout.left)
-                slider("Right", $layout.right)
-                slider("Bottom", $layout.bottom)
+                slider("Left", .left)
+                slider("Right", .right)
+                slider("Bottom", .bottom)
             }
             Section("Top buttons") {
                 Toggle("Use the top row", isOn: $layout.buttonsEnabled)
@@ -266,13 +266,28 @@ private struct LayoutEditor: View {
         }
     }
 
-    @ViewBuilder private func slider(_ title: String, _ config: Binding<SliderConfig>) -> some View {
+    @ViewBuilder private func slider(_ title: String, _ edge: PadEdge) -> some View {
+        let config = $layout[edge]
         Picker(title, selection: config.kind) {
             ForEach(SliderKind.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         if config.wrappedValue.kind == .custom {
             ActionPicker(title: "    Up or right", action: config.increase)
             ActionPicker(title: "    Down or left", action: config.decrease)
+        }
+        if config.wrappedValue.kind != .off {
+            let label = edge == .bottom ? "Height" : "Width"
+            let size = config.wrappedValue.size ?? PadGeometry.standardSize(edge)
+            LabeledContent("    " + label) {
+                HStack {
+                    Slider(value: Binding(get: { size }, set: { config.wrappedValue.size = $0 }), in: PadGeometry.sizes(edge))
+                        .frame(width: 140).accessibilityLabel("\(title) \(label.lowercased())")
+                    Text("\(Int((size * 100).rounded()))%").monospacedDigit().frame(width: 40, alignment: .trailing)
+                    Button { config.wrappedValue.size = nil } label: { Image(systemName: "arrow.counterclockwise") }
+                        .buttonStyle(.borderless).disabled(config.wrappedValue.size == nil)
+                        .help("Standard size").accessibilityLabel("Standard \(title.lowercased()) \(label.lowercased())")
+                }
+            }
         }
     }
 }

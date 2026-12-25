@@ -10,8 +10,9 @@ public struct Touch: Equatable {
 
 /// Which part of the pad does what, for one layout.
 public struct PadGeometry {
-    public static let edgeWidth = 0.10
-    public static let bottomHeight = 0.14
+    /// The standard size of a slider, and the sizes that can be chosen.
+    public static func standardSize(_ edge: PadEdge) -> Double { edge == .bottom ? 0.14 : 0.10 }
+    public static func sizes(_ edge: PadEdge) -> ClosedRange<Double> { edge == .bottom ? 0.10...0.35 : 0.07...0.25 }
     public static let rowHeight = 0.22
     /// Width / height of a trackpad. Strokes are stretched by this so circles are round.
     public static let aspect = 1.6
@@ -21,11 +22,16 @@ public struct PadGeometry {
     let layout: PadLayout
     public init(_ layout: PadLayout) { self.layout = layout }
 
+    /// The depth of a slider's zone, or 0 when the slider is off.
+    public func size(_ edge: PadEdge) -> Double {
+        layout[edge].kind == .off ? 0 : layout[edge].size ?? Self.standardSize(edge)
+    }
+
     /// Horizontal extent of every button. The row only gives way to edges that are in use.
     public var buttonRanges: [ClosedRange<Double>] {
         guard layout.buttonsEnabled, !layout.buttons.isEmpty else { return [] }
-        let start = layout.left.kind == .off ? 0 : Self.edgeWidth
-        let end = layout.right.kind == .off ? 1 : 1 - Self.edgeWidth
+        let start = size(.left)
+        let end = 1 - size(.right)
         let widths = layout.buttons.map { layout.buttons.count <= 3 ? max($0.width, 0.1) : 1 }
         let total = widths.reduce(0, +)
         var x = start
@@ -47,10 +53,10 @@ public struct PadGeometry {
 
     /// nil means this spot is switched off and stays with macOS.
     public func zone(x: Double, y: Double) -> Zone? {
-        if layout.left.kind != .off, x < Self.edgeWidth { return .edge(.left) }
-        if layout.right.kind != .off, x > 1 - Self.edgeWidth { return .edge(.right) }
+        if layout.left.kind != .off, x < size(.left) { return .edge(.left) }
+        if layout.right.kind != .off, x > 1 - size(.right) { return .edge(.right) }
         if y > 1 - Self.rowHeight, let i = buttonRanges.firstIndex(where: { $0.contains(x) }) { return .button(i) }
-        if layout.bottom.kind != .off, y < Self.bottomHeight { return .edge(.bottom) }
+        if layout.bottom.kind != .off, y < size(.bottom) { return .edge(.bottom) }
         return layout.drawingEnabled ? .middle : nil
     }
 }

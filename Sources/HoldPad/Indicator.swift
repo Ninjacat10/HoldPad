@@ -265,11 +265,12 @@ struct PadView: View {
     private func slider(_ edge: PadEdge, _ w: Double, _ h: Double) -> some View {
         var active = false, level: Double?
         if case .slider(edge, let l) = highlight { active = true; level = l }
-        let side = PadGeometry.edgeWidth * w - 6
+        let geometry = PadGeometry(layout)
+        let side = geometry.size(edge) * w - 6
         // The bottom slider runs between the side sliders, as the zones do.
-        let from = layout.left.kind == .off ? 4 : PadGeometry.edgeWidth * w + 2
-        let to = layout.right.kind == .off ? w - 4 : w - PadGeometry.edgeWidth * w - 2
-        let size = edge == .bottom ? CGSize(width: to - from, height: PadGeometry.bottomHeight * h - 6)
+        let from = layout.left.kind == .off ? 4 : geometry.size(.left) * w + 2
+        let to = layout.right.kind == .off ? w - 4 : w - geometry.size(.right) * w - 2
+        let size = edge == .bottom ? CGSize(width: to - from, height: geometry.size(.bottom) * h - 6)
                                    : CGSize(width: side, height: h - 8)
         let origin = edge == .left ? CGPoint(x: 4, y: 4) : edge == .right ? CGPoint(x: w - side - 4, y: 4)
                                    : CGPoint(x: from, y: h - size.height - 4)

@@ -6,7 +6,7 @@ Hold a key and your Mac's trackpad becomes a control pad. Let go and it is a tra
 
 While you hold the key (right ⌘ unless you change it):
 
-- **Edges are sliders.** Volume, brightness, keyboard brightness, scroll, zoom, apps, tabs, desktops, undo/redo, moving through a video, or two actions of your own. Left, right and bottom.
+- **Edges are sliders.** Volume, brightness, keyboard brightness, scroll, zoom, apps, tabs, desktops, undo/redo, moving through a video, or two actions of your own. Left, right and bottom, each as wide as you like.
 - **The top is a row of buttons.** Tap one, or slide across and lift on the one you want. Slide down off the row to run nothing. Up to eight. Rows of three or fewer can have different widths.
 - **The middle is for drawing.** Circle, Check and Z are ready to use. Teach it a one-stroke shape by drawing it three times, then draw it to run an action. If a drawing is not a clear match, nothing happens.
 - **Two or more fingers stay with macOS**, and so does an ordinary click in the middle.
@@ -17,9 +17,19 @@ Each app can have its own layout. Layouts can be exported and imported, and ther
 
 ## Download
 
-Get the zip from [Releases](https://github.com/Ninjacat10/HoldPad/releases/latest), unzip it, and move HoldPad to Applications. It runs on Apple silicon and Intel Macs with macOS 14 or later.
+For Apple silicon and Intel Macs with macOS 14 or later.
 
-The download is not notarized by Apple, so macOS blocks it the first time. If you trust it, open **System Settings > Privacy & Security** and choose **Open Anyway** next to HoldPad. Otherwise, build it yourself.
+1. Download the `HoldPad` zip from the [latest release](https://github.com/Ninjacat10/HoldPad/releases/latest) and unzip it.
+2. Drag **HoldPad** into your **Applications** folder.
+3. Open it once. macOS will say it cannot check the app. Click **Done**, not Move to Trash.
+4. Open **System Settings > Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to HoldPad.
+5. Confirm that you want to open it, and enter your Mac password if asked.
+
+You only do this once for each version you download. HoldPad then sits in the menu bar at the top of the screen. Hold the right ⌘ key and slide a finger up the right edge of the trackpad: the volume should change.
+
+**No Open Anyway button?** It goes away about an hour after you try to open the app. Open HoldPad again, then look again.
+
+**Why does macOS block it?** Notarizing an app takes a paid Apple developer account, and HoldPad does not have one, so Apple has not checked this download. Only continue if you trust it. The code is all here to read, and you can build it yourself instead.
 
 ## Build
 

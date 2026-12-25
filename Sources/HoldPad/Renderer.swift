@@ -35,6 +35,11 @@ enum Renderer {
         save(indicator(.buttons(layout, 1)), nil, "indicator-buttons", folder)
         save(indicator(.stroke(circle)), nil, "indicator-stroke", folder)
         save(indicator(.pad(layout, .slider(.right, 0.6))), nil, "indicator-pad", folder)
+        var wide = layout
+        for edge in PadEdge.allCases { wide[edge].size = PadGeometry.sizes(edge).upperBound }
+        save(indicator(.pad(wide, .slider(.right, 0.6))), nil, "indicator-pad-widest", folder)
+        for edge in PadEdge.allCases { wide[edge].size = PadGeometry.sizes(edge).lowerBound }
+        save(indicator(.pad(wide, .slider(.right, 0.6))), nil, "indicator-pad-narrowest", folder)
         exit(0)
     }
 

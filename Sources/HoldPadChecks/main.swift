@@ -182,5 +182,36 @@ do {
     check(settings.layouts.count == 1 && settings.holdKeys == [.rightCommand], "repair")
 }
 
+// Slider sizes
+do {
+    var layout = PadLayout(name: "Wide", bottom: .init(.seek))
+    let standard = PadGeometry(layout)
+    check(standard.zone(x: 0.09, y: 0.5) == .edge(.left) && standard.zone(x: 0.11, y: 0.5) == .middle, "standard side")
+    check(standard.zone(x: 0.5, y: 0.13) == .edge(.bottom) && standard.zone(x: 0.5, y: 0.15) == .middle, "standard bottom")
+    layout.left.size = 0.2; layout.bottom.size = 0.3
+    let wide = PadGeometry(layout)
+    check(wide.zone(x: 0.19, y: 0.5) == .edge(.left) && wide.zone(x: 0.21, y: 0.5) == .middle, "wider left")
+    check(wide.zone(x: 0.89, y: 0.5) == .middle && wide.zone(x: 0.91, y: 0.5) == .edge(.right), "the right side keeps its own size")
+    check(wide.zone(x: 0.5, y: 0.29) == .edge(.bottom) && wide.zone(x: 0.5, y: 0.31) == .middle, "taller bottom")
+    check(wide.buttonRanges[0].lowerBound == 0.2 && abs(wide.buttonRanges[2].upperBound - 0.9) < 1e-9, "the row gives way")
+    var pad = Pad(); pad.layout = layout
+    check(pad.touch((0.17, 0.3)).contains(.sliderBegan(.left)) || pad.touch((0.17, 0.4)).contains(.sliderBegan(.left)), "a touch in the wider part moves the slider")
+    layout.left.kind = .off
+    check(PadGeometry(layout).size(.left) == 0 && PadGeometry(layout).buttonRanges[0].lowerBound == 0, "a slider that is off takes no room")
+
+    var settings = PadSettings(); settings.layouts = [layout]
+    settings.layouts[0].left.size = 9; settings.layouts[0].right.size = -1; settings.layouts[0].bottom.size = .nan
+    settings.repair()
+    check(settings.layouts[0].left.size == 0.25 && settings.layouts[0].right.size == 0.07 && settings.layouts[0].bottom.size == nil, "sizes are kept in range")
+
+    // A file from before sizes existed has no such key.
+    let plain = String(decoding: try JSONEncoder().encode(PadSettings.firstRun), as: UTF8.self)
+    check(!plain.contains("\"size\""), "standard sizes are not written")
+    let old = try JSONDecoder().decode(PadSettings.self, from: Data(plain.utf8))
+    check(old.layouts[0].left.size == nil && PadGeometry(old.layouts[0]).size(.left) == 0.10, "older files keep the standard size")
+    settings.layouts[0].right.size = 0.18
+    check(try JSONDecoder().decode(PadSettings.self, from: JSONEncoder().encode(settings)).layouts[0].right.size == 0.18, "sizes survive saving")
+}
+
 print("\(total - failures) of \(total) checks passed")
 exit(failures == 0 ? 0 : 1)

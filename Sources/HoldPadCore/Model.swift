@@ -291,6 +291,9 @@ public enum SliderKind: String, Codable, CaseIterable {
 }
 
 public struct SliderConfig: Codable, Equatable {
+    /// How deep the zone is, as a share of the pad's width (left, right) or height (bottom).
+    /// nil is the standard size, which is also what files from before 0.3 hold.
+    public var size: Double?
     public var kind: SliderKind
     /// Run when sliding up / right, and down / left, if `kind` is `.custom`.
     public var increase: Action
@@ -401,6 +404,11 @@ public struct PadSettings: Codable, Equatable {
         layouts[0].bundleIDs = []
         if holdKeys.isEmpty { holdKeys = [.rightCommand] }
         for i in layouts.indices {
+            for edge in PadEdge.allCases {
+                guard let size = layouts[i][edge].size else { continue }
+                let range = PadGeometry.sizes(edge)
+                layouts[i][edge].size = size.isFinite ? min(max(size, range.lowerBound), range.upperBound) : nil
+            }
             layouts[i].buttons = Array(layouts[i].buttons.prefix(PadLayout.maxButtons))
             for j in layouts[i].buttons.indices {
                 let w = layouts[i].buttons[j].width
